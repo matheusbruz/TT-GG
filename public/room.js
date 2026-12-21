@@ -1,4 +1,4 @@
-/* TT GG — sala: sinalização Socket.IO + WebRTC (mic separado + compartilhamento de tela). */
+/* LIVE — sala: sinalização Socket.IO + WebRTC (compartilhamento de tela). */
 
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -56,7 +56,7 @@
   const chatInput = $('chatInput');
 
   /* -------------------------------- estado -------------------------------- */
-  const code = TTGG.normalizeCode(window.location.pathname.split('/').pop());
+  const code = LIVE.normalizeCode(window.location.pathname.split('/').pop());
   const remoteAudio = new Map(); // `${peerId}:${mic|share}` -> HTMLAudioElement
   const peers = new Map(); // peerId -> peer
   const tiles = new Map(); // participantId -> { el, video }
@@ -330,7 +330,7 @@
     renderControls();
     try {
       // Registra no servidor primeiro (valida limite).
-      await TTGG.api(`/rooms/${code}/share/start`, { method: 'POST', body: '{}' });
+      await LIVE.api(`/rooms/${code}/share/start`, { method: 'POST', body: '{}' });
 
       // Apenas vídeo (sem microfone/voz).
       const display = await navigator.mediaDevices.getDisplayMedia({
@@ -364,9 +364,9 @@
       }
       if (err && err.name === 'NotAllowedError') {
         showToast('Compartilhamento cancelado.');
-      } else if (err instanceof TTGG.ApiError) {
+      } else if (err instanceof LIVE.ApiError) {
         showToast(err.message);
-        TTGG.api(`/rooms/${code}/share/stop`, { method: 'POST', body: '{}' }).catch(() => {});
+        LIVE.api(`/rooms/${code}/share/stop`, { method: 'POST', body: '{}' }).catch(() => {});
       } else if (!isSharing) {
         showToast('Não foi possível iniciar o compartilhamento.');
       }
@@ -394,7 +394,7 @@
     localShareStream = null;
 
     if (socket && socket.connected) socket.emit('room:share', { on: false });
-    TTGG.api(`/rooms/${code}/share/stop`, { method: 'POST', body: '{}' }).catch(() => {});
+    LIVE.api(`/rooms/${code}/share/stop`, { method: 'POST', body: '{}' }).catch(() => {});
     renderShares();
     renderControls();
   }
@@ -439,7 +439,7 @@
 
     const avatarHtml = p.avatar
       ? `<img src="${p.avatar}" alt="" />`
-      : TTGG.escapeHtml(TTGG.initials(p.displayName));
+      : LIVE.escapeHtml(LIVE.initials(p.displayName));
 
     const actions = isOwner() && !host
       ? `<div class="participant-actions">
@@ -460,7 +460,7 @@
       <div class="avatar" data-avatar>${avatarHtml}</div>
       <div class="participant-main">
         <div class="participant-name">
-          <span class="text">${TTGG.escapeHtml(p.displayName)}${isSelf ? ' (você)' : ''}</span>
+          <span class="text">${LIVE.escapeHtml(p.displayName)}${isSelf ? ' (você)' : ''}</span>
           ${host ? '<span class="host-tag">host</span>' : ''}
         </div>
         <div class="participant-meta">
@@ -518,7 +518,7 @@
           oldAvatar.dataset.src = wantAvatar;
           oldAvatar.innerHTML = p.avatar
             ? `<img src="${p.avatar}" alt="" />`
-            : TTGG.escapeHtml(TTGG.initials(p.displayName));
+            : LIVE.escapeHtml(LIVE.initials(p.displayName));
         }
         const hadActions = Boolean(old.querySelector('.participant-actions'));
         const needsActions = isOwner() && p.role !== 'OWNER';
@@ -635,16 +635,16 @@
     if (empty) empty.remove();
     const row = document.createElement('div');
     row.className = 'chat-msg';
-    const avatarHtml = message.avatar ? `<img src="${message.avatar}" alt="" />` : TTGG.escapeHtml(TTGG.initials(message.name));
+    const avatarHtml = message.avatar ? `<img src="${message.avatar}" alt="" />` : LIVE.escapeHtml(LIVE.initials(message.name));
     const time = new Date(message.ts || Date.now()).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     row.innerHTML = `
       <div class="avatar">${avatarHtml}</div>
       <div class="body">
         <div class="meta">
-          <span class="who ${message.role === 'OWNER' ? 'host' : ''}">${TTGG.escapeHtml(message.name)}</span>
+          <span class="who ${message.role === 'OWNER' ? 'host' : ''}">${LIVE.escapeHtml(message.name)}</span>
           <span>${time}</span>
         </div>
-        <div class="text">${TTGG.escapeHtml(message.text)}</div>
+        <div class="text">${LIVE.escapeHtml(message.text)}</div>
       </div>`;
     chatMessages.appendChild(row);
     while (chatMessages.children.length > 200) chatMessages.firstElementChild.remove();
@@ -668,21 +668,21 @@
   function moderate(action, targetId) {
     const path = { kick: 'kick', mute: 'server-mute', deafen: 'server-deafen', 'stop-share': 'stop-share' }[action];
     if (!path) return;
-    TTGG.api(`/rooms/${code}/participants/${targetId}/${path}`, { method: 'POST', body: '{}' })
-      .catch((err) => showToast(err instanceof TTGG.ApiError ? err.message : 'Não foi possível concluir a ação.'));
+    LIVE.api(`/rooms/${code}/participants/${targetId}/${path}`, { method: 'POST', body: '{}' })
+      .catch((err) => showToast(err instanceof LIVE.ApiError ? err.message : 'Não foi possível concluir a ação.'));
   }
 
   async function join(displayName) {
     setPhase('loading');
     try {
-      const result = await TTGG.api(`/rooms/${code}/join`, { method: 'POST', body: JSON.stringify({ displayName }) });
+      const result = await LIVE.api(`/rooms/${code}/join`, { method: 'POST', body: JSON.stringify({ displayName }) });
       self = result.self;
       roomCodeEl.textContent = result.room.code;
       closeRoomBtn.classList.toggle('hidden', self.role !== 'OWNER');
       regenBtn.classList.toggle('hidden', self.role !== 'OWNER');
       connectSocket();
     } catch (err) {
-      showError(err instanceof TTGG.ApiError ? err.message : 'Não foi possível conectar à sala.');
+      showError(err instanceof LIVE.ApiError ? err.message : 'Não foi possível conectar à sala.');
     }
   }
 
@@ -727,8 +727,8 @@
     socket.on('room:closed', () => { showError('Esta sala foi encerrada pelo dono.'); teardown(); });
     socket.on('room:code-changed', (payload) => {
       if (!payload || !payload.code) return;
-      window.history.replaceState(null, '', `/room/${TTGG.normalizeCode(payload.code)}`);
-      roomCodeEl.textContent = TTGG.normalizeCode(payload.code);
+      window.history.replaceState(null, '', `/room/${LIVE.normalizeCode(payload.code)}`);
+      roomCodeEl.textContent = LIVE.normalizeCode(payload.code);
       showToast('O link da sala foi atualizado.', 'info');
     });
     socket.on('kicked', () => { showError('Você foi removido da sala pelo dono.'); teardown(); });
@@ -754,8 +754,8 @@
 
   backHome.addEventListener('click', () => { window.location.href = '/'; });
   copyLinkBtn.addEventListener('click', async () => {
-    const link = TTGG.buildInviteLink(roomCodeEl.textContent.trim());
-    const ok = await TTGG.copyText(link);
+    const link = LIVE.buildInviteLink(roomCodeEl.textContent.trim());
+    const ok = await LIVE.copyText(link);
     copyLinkLabel.textContent = ok ? 'Copiado!' : 'Copiar manualmente';
     setTimeout(() => { copyLinkLabel.textContent = 'Copiar link'; }, 1500);
   });
@@ -766,7 +766,7 @@
     const me = self ? participants.get(self.id) : null;
     if (me && me.sharing) {
       if (socket && socket.connected) socket.emit('room:share', { on: false });
-      TTGG.api(`/rooms/${code}/share/stop`, { method: 'POST', body: '{}' }).catch(() => {});
+      LIVE.api(`/rooms/${code}/share/stop`, { method: 'POST', body: '{}' }).catch(() => {});
       showToast('Transmissão anterior encerrada.', 'info');
       return;
     }
@@ -790,8 +790,8 @@
   closeCancel.addEventListener('click', () => closeModal.classList.add('hidden'));
   closeConfirm.addEventListener('click', async () => {
     closeConfirm.disabled = true;
-    try { await TTGG.api(`/rooms/${code}`, { method: 'DELETE' }); leave(); }
-    catch (err) { showToast(err instanceof TTGG.ApiError ? err.message : 'Não foi possível encerrar a sala.'); closeModal.classList.add('hidden'); }
+    try { await LIVE.api(`/rooms/${code}`, { method: 'DELETE' }); leave(); }
+    catch (err) { showToast(err instanceof LIVE.ApiError ? err.message : 'Não foi possível encerrar a sala.'); closeModal.classList.add('hidden'); }
     finally { closeConfirm.disabled = false; }
   });
 
@@ -800,14 +800,14 @@
   regenConfirm.addEventListener('click', async () => {
     regenConfirm.disabled = true;
     try {
-      const result = await TTGG.api(`/rooms/${code}/regenerate-code`, { method: 'POST' });
-      const next = TTGG.normalizeCode(result.code);
+      const result = await LIVE.api(`/rooms/${code}/regenerate-code`, { method: 'POST' });
+      const next = LIVE.normalizeCode(result.code);
       window.history.replaceState(null, '', `/room/${next}`);
       roomCodeEl.textContent = next;
       regenModal.classList.add('hidden');
       showToast('O link da sala foi atualizado.', 'info');
     } catch (err) {
-      showToast(err instanceof TTGG.ApiError ? err.message : 'Não foi possível trocar o link da sala.');
+      showToast(err instanceof LIVE.ApiError ? err.message : 'Não foi possível trocar o link da sala.');
     } finally { regenConfirm.disabled = false; }
   });
 
@@ -823,10 +823,10 @@
 
   nameForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    const check = TTGG.validateDisplayName(nameModalInput.value);
+    const check = LIVE.validateDisplayName(nameModalInput.value);
     if (check.error) { nameModalError.textContent = check.error; nameModalError.classList.remove('hidden'); return; }
     nameModalError.classList.add('hidden');
-    TTGG.store.setDisplayName(check.name);
+    LIVE.store.setDisplayName(check.name);
     nameModal.classList.add('hidden');
     join(check.name);
   });
@@ -842,10 +842,10 @@
     get state() { return { phase, deafened, isSharing, code }; },
   };
 
-  if (!TTGG.isValidCode(code)) {
+  if (!LIVE.isValidCode(code)) {
     showError('Código de sala inválido.');
   } else {
-    const savedName = TTGG.store.getDisplayName();
+    const savedName = LIVE.store.getDisplayName();
     if (savedName) join(savedName);
     else { setPhase('ready'); stateRoom.classList.add('hidden'); nameModal.classList.remove('hidden'); phase = 'need-name'; nameModalInput.focus(); }
   }

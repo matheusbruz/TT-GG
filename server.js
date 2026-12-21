@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * TT GG — Transmissão
+ * LIVE
  * Servidor de salas: API REST + sinalização WebRTC via Socket.IO (namespace /room).
  *
  * A API replica o contrato observado no site de referência:
@@ -25,7 +25,7 @@ const crypto = require('crypto');
 const { Server } = require('socket.io');
 
 const PORT = Number(process.env.PORT) || 3000;
-const SESSION_COOKIE = 'ttgg_session';
+const SESSION_COOKIE = 'live_session';
 const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 dias
 
 // Crockford-like: sem I, O, 0, 1 para evitar ambiguidade ao digitar.
@@ -680,5 +680,5 @@ setInterval(() => {
 }, 60 * 1000).unref();
 
 server.listen(PORT, () => {
-  console.log(`TT GG transmissão rodando em http://localhost:${PORT}`);
+  console.log(`LIVE rodando em http://localhost:${PORT}`);
 });

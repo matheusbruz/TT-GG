@@ -1,7 +1,7 @@
 {
-  "name": "tt-gg-transmissao",
+  "name": "live",
   "version": "1.0.0",
-  "description": "Compartilhe sua tela ao vivo direto no navegador — salas por código, WebRTC mesh + Socket.IO.",
+  "description": "Compartilhe sua tela ao vivo direto no navegador — salas por código, WebRTC + Socket.IO.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

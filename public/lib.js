@@ -1,6 +1,6 @@
-/* TT GG — utilitários compartilhados (espelha as helpers do bundle original). */
+/* LIVE — utilitários compartilhados. */
 
-const TTGG = (() => {
+const LIVE = (() => {
   const CODE_RE = /^RVDA-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/;
 
   class ApiError extends Error {
@@ -37,13 +37,15 @@ const TTGG = (() => {
 
   /* --------------------------- identidade local --------------------------- */
 
-  const NAME_KEY = 'ttgg_display_name';
-  const AVATAR_KEY = 'ttgg_avatar';
+  const NAME_KEY = 'live_display_name';
+  const AVATAR_KEY = 'live_avatar';
+  const LEGACY_NAME_KEY = 'ttgg_display_name';
+  const LEGACY_AVATAR_KEY = 'ttgg_avatar';
 
   const store = {
-    getDisplayName: () => localStorage.getItem(NAME_KEY),
+    getDisplayName: () => localStorage.getItem(NAME_KEY) || localStorage.getItem(LEGACY_NAME_KEY),
     setDisplayName: (v) => localStorage.setItem(NAME_KEY, v),
-    getAvatar: () => localStorage.getItem(AVATAR_KEY),
+    getAvatar: () => localStorage.getItem(AVATAR_KEY) || localStorage.getItem(LEGACY_AVATAR_KEY),
     setAvatar: (v) => localStorage.setItem(AVATAR_KEY, v),
   };
 

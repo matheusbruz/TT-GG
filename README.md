@@ -1,4 +1,4 @@
-# TT GG Transmissão
+# LIVE
 
 Sala de transmissão de tela no navegador (WebRTC + Socket.IO).
 
