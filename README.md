@@ -1,6 +1,6 @@
 # TT GG Transmissão
 
-Salas de transmissão de tela/webcam + áudio em tempo real (WebRTC mesh + Socket.IO).
+Sala de transmissão de tela + voz no navegador (WebRTC + Socket.IO).
 
 ## Rodar localmente
 
@@ -13,33 +13,23 @@ Abra **http://localhost:3000**.
 
 ## Para usar com amigos
 
-- **Mesmo PC:** `http://localhost:3000` já é seguro → getUserMedia funciona.
-- **Rede local:** precisa de HTTPS → tunnel (cloudflared/ngrok).
-- **Deploy:** `npm start` (o app lê `PORT`).
+- **Mesmo PC:** `http://localhost:3000` funciona direto.
+- **Rede local / internet:** use HTTPS (tunnel como cloudflared/ngrok) para liberar microfone e captura.
 
 ## O que o app faz
 
-- **Transmissão**
-  - Transmitir tela ou webcam (inclui câmeras virtuais, ex.: OBS).
-  - Áudio: sistema (tela), microfone ou nenhum.
-  - Até 3 transmissões simultâneas.
-  - Qualidade: 720p/1080p × 30/60 fps.
-  - Trocar tela/câmera/fonte de áudio durante a transmissão.
-  - Volume individual por transmissão (slider + mudo).
-
-- **Participantes**
-  - Chat de texto da sala (até 200 msgs / 500 chars, badge de não lidas).
-  - Volume por mic/transmissão.
-  - Moderação: expulsar, silenciar, ensurdecer, parar transmissão.
-
-- **Áudio**
-  - Fonte escolhida pela transmissão.
-  - Recuperação automática se o áudio se interromper.
+- **Transmissão de tela** (WebRTC): compartilha a tela/janela/aba selecionada. O áudio da transmissão vem só da fonte selecionada (sem misturar com o microfone).
+- **Microfone separado**: canal de voz independente da transmissão (estilo Meet).
+- **Sala por código/link**: criar sala, entrar por código ou link.
+- **Controles**: ligar/desligar mic, silenciar áudio recebido (deafen), parar transmissão.
+- **Volume individual** por participante (mic) e por transmissão.
+- **Moderação (dono)**: expulsar, silenciar, ensurdecer, parar transmissão.
+- **Chat** da sala.
 
 ## Estrutura
 
 ```
-server.js          # Express + Socket.IO, API REST, WebRTC signaling
+server.js          # Express + Socket.IO, API REST, sinalização WebRTC
 public/
-  room.js          # malha WebRTC + moderação + transmissão
+  room.js          # cliente WebRTC (mic separado + tela)
 ```

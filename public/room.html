@@ -79,13 +79,18 @@
     </div>
 
     <div class="controls" id="controls">
+      <button class="ctrl" id="micBtn" title="Ativar/desativar microfone">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+        <span class="label" id="micLabel">Microfone</span>
+      </button>
+
       <button class="ctrl" id="deafenBtn" title="Silenciar áudio recebido">
-        <svg id="deafenIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
         <span class="label" id="deafenLabel">Áudio</span>
       </button>
 
       <button class="ctrl" id="shareBtn" title="Compartilhar tela">
-        <svg id="shareIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3"/><path d="M8 21h8"/><path d="M12 17v4"/><rect x="7" y="9" width="7" height="6" rx="1"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="m17 8 5-5"/><path d="M17 3h5v5"/></svg>
         <span class="label" id="shareLabel">Compartilhar tela</span>
       </button>
 
@@ -154,64 +159,6 @@
       <div class="modal-actions">
         <button class="btn-ghost" id="regenCancel">Cancelar</button>
         <button class="btn-primary" id="regenConfirm">Trocar</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- modal: configurações da transmissão -->
-  <div class="modal-overlay hidden" id="shareModal">
-    <div class="card modal" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
-      <h2 id="shareModalTitle">Configurações da transmissão</h2>
-
-      <div class="share-settings">
-        <div class="setting-group">
-          <p class="field-label">Fonte do vídeo</p>
-          <div class="seg" id="segSource" role="group" aria-label="Fonte do vídeo transmitido">
-            <button type="button" class="seg-btn" data-value="screen">Tela</button>
-            <button type="button" class="seg-btn" data-value="camera">Webcam</button>
-          </div>
-          <select class="input mt-4 hidden" id="shareCameraSelect" aria-label="Câmera transmitida"></select>
-        </div>
-
-        <div class="setting-group">
-          <p class="field-label">Resolução</p>
-          <div class="seg" id="segResolution" role="group" aria-label="Resolução da transmissão">
-            <button type="button" class="seg-btn" data-value="720p">720p</button>
-            <button type="button" class="seg-btn" data-value="1080p">1080p</button>
-          </div>
-        </div>
-
-        <div class="setting-group">
-          <p class="field-label">Taxa de quadros</p>
-          <div class="seg" id="segFps" role="group" aria-label="Taxa de quadros da transmissão">
-            <button type="button" class="seg-btn" data-value="30">30 fps</button>
-            <button type="button" class="seg-btn" data-value="60">60 fps</button>
-          </div>
-        </div>
-
-        <div class="setting-group">
-          <p class="field-label">Áudio transmitido</p>
-          <select class="input" id="shareAudioSelect" aria-label="Fonte do áudio transmitido">
-            <option value="system">Áudio do computador (tela ou guia)</option>
-            <option value="mic">Microfone</option>
-            <option value="none">Sem áudio</option>
-          </select>
-          <select class="input mt-4 hidden" id="shareMicSelect" aria-label="Microfone transmitido"></select>
-          <p class="setting-hint" id="shareAudioHint"></p>
-        </div>
-
-        <p class="setting-hint live hidden" id="shareLiveHint">
-          Você está transmitindo: as alterações são aplicadas imediatamente.
-        </p>
-      </div>
-
-      <div class="modal-actions">
-        <button type="button" class="btn-secondary hidden" id="switchScreenBtn">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3"/><path d="M8 21h8"/><path d="M12 17v4"/><rect x="7" y="9" width="7" height="6" rx="1"/></svg>
-          <span id="switchScreenLabel">Trocar tela</span>
-        </button>
-        <button type="button" class="btn-ghost" id="shareModalClose">Fechar</button>
-        <button type="button" class="btn-primary hidden" id="shareModalStart"><span id="shareStartLabel">Compartilhar tela</span></button>
       </div>
     </div>
   </div>
