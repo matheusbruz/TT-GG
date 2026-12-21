@@ -25,8 +25,6 @@
   const emptyState = $('emptyState');
   const toast = $('toast');
 
-  const micBtn = $('micBtn');
-  const micLabel = $('micLabel');
   const deafenBtn = $('deafenBtn');
   const deafenLabel = $('deafenLabel');
   const shareBtn = $('shareBtn');
@@ -72,14 +70,10 @@
   let iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
   let phase = 'loading';
 
-  let localMicStream = null;
   let localShareStream = null;
-  let micOn = false;
-  let serverMuted = false;
   let deafened = false;
   let isSharing = false;
   let shareBusy = false;
-  let micBusy = false;
 
   let chatUnread = 0;
   const chatLog = [];
@@ -145,7 +139,6 @@
       isSettingRemoteAnswerPending: false,
       pendingCandidates: [],
       shareStream: null,
-      micSender: null,
       shareSenders: { video: null, audio: null },
     };
     peers.set(peerId, peer);
@@ -175,12 +168,10 @@
         });
         renderShares();
       } else {
-        // Áudio de transmissão = vem junto com o vídeo (stream tem vídeo).
-        // Áudio de microfone = stream só de áudio.
+        // Áudio da transmissão (se houver) vem junto com o vídeo.
         const stream = event.streams[0] || new MediaStream([event.track]);
-        const kind = stream.getVideoTracks().length > 0 ? 'share' : 'mic';
-        ensureAudioElement(peerId, stream, kind);
-        event.track.addEventListener('ended', () => dropAudioElement(peerId, kind));
+        ensureAudioElement(peerId, stream, 'share');
+        event.track.addEventListener('ended', () => dropAudioElement(peerId, 'share'));
       }
     };
 
@@ -191,11 +182,6 @@
     };
 
     // Publica tracks locais já existentes para o novo par.
-    if (localMicStream) {
-      for (const track of localMicStream.getTracks()) {
-        try { peer.micSender = pc.addTrack(track, localMicStream); } catch { /* já adicionado */ }
-      }
-    }
     if (localShareStream) {
       for (const track of localShareStream.getTracks()) {
         try {
@@ -212,7 +198,7 @@
   function shareSenderOf(peer, kind) {
     const remembered = peer.shareSenders[kind];
     if (remembered && peer.pc.getSenders().includes(remembered)) return remembered;
-    const found = peer.pc.getSenders().find((s) => s !== peer.micSender && (s.track ? s.track.kind === kind : false));
+    const found = peer.pc.getSenders().find((s) => s.track && s.track.kind === kind);
     peer.shareSenders[kind] = found || null;
     return found;
   }
@@ -328,56 +314,7 @@
     renderControls();
   }
 
-  /* --------------------------------- microfone ---------------------------- */
 
-  async function startMic() {
-    if (micBusy || micOn) return;
-    micBusy = true;
-    renderControls();
-    try {
-      localMicStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        video: false,
-      });
-      const track = localMicStream.getAudioTracks()[0];
-      track.addEventListener('ended', () => stopMic());
-      for (const peer of peers.values()) {
-        try { peer.micSender = peer.pc.addTrack(track, localMicStream); } catch { /* */ }
-      }
-      micOn = true;
-      if (socket && socket.connected) socket.emit('room:mic', { on: true });
-    } catch (err) {
-      stopTrack(localMicStream && localMicStream.getAudioTracks()[0]);
-      localMicStream = null;
-      showToast(err && err.name === 'NotAllowedError' ? 'Permissão do microfone negada.' : 'Não foi possível acessar o microfone.');
-    } finally {
-      micBusy = false;
-      renderControls();
-    }
-  }
-
-  function stopMic() {
-    if (!micOn && !localMicStream) return;
-    micOn = false;
-    for (const peer of peers.values()) {
-      if (peer.micSender) {
-        try { peer.pc.removeTrack(peer.micSender); } catch { /* */ }
-        peer.micSender = null;
-      }
-    }
-    stopStreamTracks(localMicStream);
-    localMicStream = null;
-    if (socket && socket.connected) socket.emit('room:mic', { on: false });
-    renderControls();
-  }
-
-  function toggleMic() {
-    if (serverMuted) {
-      showToast('Seu microfone foi silenciado pelo dono da sala.');
-      return;
-    }
-    if (micOn) stopMic(); else startMic();
-  }
 
   /* --------------------------- compartilhamento de tela ------------------- */
 
@@ -395,35 +332,16 @@
       // Registra no servidor primeiro (valida limite).
       await TTGG.api(`/rooms/${code}/share/start`, { method: 'POST', body: '{}' });
 
-      // Áudio vem apenas da fonte selecionada no picker (aba/janela/tela) — sem mic misturado.
+      // Apenas vídeo (sem microfone/voz).
       const display = await navigator.mediaDevices.getDisplayMedia({
         video: true,
-        audio: true,
+        audio: false,
       });
       localShareStream = display;
 
       const videoTrack = display.getVideoTracks()[0];
       if (!videoTrack) throw new Error('A fonte selecionada não enviou vídeo.');
       videoTrack.addEventListener('ended', () => stopSharing());
-
-      // Se o usuário não marcou "compartilhar áudio" no picker, segue sem áudio (silencioso).
-      const systemTrack = display.getAudioTracks()[0] || null;
-      if (systemTrack) {
-        systemTrack.addEventListener('ended', () => {
-          // Áudio da fonte parou, mas o vídeo continua.
-          if (localShareStream) {
-            try { localShareStream.removeTrack(systemTrack); } catch { /* */ }
-          }
-          for (const peer of peers.values()) {
-            const sender = shareSenderOf(peer, 'audio');
-            if (sender) {
-              try { peer.pc.removeTrack(sender); } catch { /* */ }
-              peer.shareSenders.audio = null;
-            }
-          }
-          renderShares();
-        });
-      }
 
       for (const peer of peers.values()) {
         for (const track of localShareStream.getTracks()) {
@@ -439,9 +357,6 @@
       if (socket && socket.connected) socket.emit('room:share', { on: true });
       renderShares();
       renderControls();
-      if (!systemTrack) {
-        showToast('Transmitindo sem áudio da tela (marque "Compartilhar áudio" no seletor para incluir).', 'info');
-      }
     } catch (err) {
       if (!isSharing) {
         stopStreamTracks(localShareStream);
@@ -501,11 +416,6 @@
   }
 
   function renderControls() {
-    micBtn.classList.toggle('off', !micOn || serverMuted);
-    micLabel.textContent = serverMuted ? 'Mic. silenciado' : (micOn ? 'Microfone ligado' : 'Microfone');
-    micBtn.title = serverMuted ? 'Microfone silenciado pelo dono' : (micOn ? 'Desativar microfone' : 'Ativar microfone');
-    micBtn.disabled = micBusy || serverMuted;
-
     deafenBtn.classList.toggle('off', deafened);
     deafenLabel.textContent = deafened ? 'Áudio silenciado' : 'Áudio';
     deafenBtn.title = deafened ? 'Reativar áudio' : 'Silenciar áudio recebido';
@@ -544,16 +454,7 @@
          </div>`
       : '';
 
-    const micVolume = volumeOf(peerVolumes, p.id);
-    const volumeCtl = isSelf
-      ? ''
-      : `<button class="icon-btn" data-act="volume" title="Volume do microfone de ${TTGG.escapeHtml(p.displayName)}">
-           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-         </button>
-         <div class="participant-volume hidden" data-volume-row>
-           <input type="range" min="0" max="1" step="0.05" data-mic-volume value="${micVolume}" aria-label="Volume do microfone de ${TTGG.escapeHtml(p.displayName)}" />
-           <span class="vol-value" data-vol-value>${Math.round(micVolume * 100)}%</span>
-         </div>`;
+    const volumeCtl = '';
 
     wrap.innerHTML = `
       <div class="avatar" data-avatar>${avatarHtml}</div>
@@ -565,7 +466,6 @@
         <div class="participant-meta">
           <span class="dot ${p.status === 'ONLINE' ? '' : 'off'}"></span>
           <span>${p.status === 'ONLINE' ? 'online' : 'offline'}</span>
-          ${p.micOn ? '<span>· mic</span>' : ''}
           ${p.deafened ? '<span title="Áudio silenciado no servidor">· surdo</span>' : ''}
           ${p.sharing ? '<span class="sharing">· compartilhando</span>' : ''}
         </div>
@@ -585,16 +485,7 @@
       moderate(btn.dataset.act, p.id);
     });
 
-    const range = wrap.querySelector('[data-mic-volume]');
-    if (range) {
-      range.addEventListener('input', () => {
-        const value = Number(range.value);
-        peerVolumes.set(p.id, value);
-        const label = wrap.querySelector('[data-vol-value]');
-        if (label) label.textContent = `${Math.round(value * 100)}%`;
-        applyAudioVolumes();
-      });
-    }
+
 
     return wrap;
   }
@@ -618,7 +509,6 @@
         meta.innerHTML = `
           <span class="dot ${p.status === 'ONLINE' ? '' : 'off'}"></span>
           <span>${p.status === 'ONLINE' ? 'online' : 'offline'}</span>
-          ${p.micOn ? '<span>· mic</span>' : ''}
           ${p.deafened ? '<span title="Áudio silenciado no servidor">· surdo</span>' : ''}
           ${p.sharing ? '<span class="sharing">· compartilhando</span>' : ''}
         `;
@@ -816,11 +706,6 @@
       participants = new Map((list || []).map((p) => [p.id, p]));
       const me = participants.get(self.id);
       if (me) {
-        if (me.muted !== serverMuted) {
-          serverMuted = me.muted;
-          if (serverMuted) { if (micOn) stopMic(); showToast('Seu microfone foi silenciado pelo dono da sala.'); }
-          else showToast('Seu microfone foi reativado pelo dono da sala.', 'info');
-        }
         if (me.deafened !== deafened) { deafened = me.deafened; applyAudioVolumes(); }
         if (me.sharing !== isSharing && !me.sharing && isSharing) stopSharing();
       }
@@ -847,7 +732,6 @@
       showToast('O link da sala foi atualizado.', 'info');
     });
     socket.on('kicked', () => { showError('Você foi removido da sala pelo dono.'); teardown(); });
-    socket.on('muted', (payload) => { if (payload && payload.muted) { serverMuted = true; if (micOn) stopMic(); } renderControls(); });
     socket.on('deafened', (payload) => { if (payload) { deafened = Boolean(payload.deafened); applyAudioVolumes(); } renderControls(); });
     socket.on('share:force-stop', () => { showToast('O dono da sala encerrou seu compartilhamento.'); stopSharing(); });
 
@@ -860,7 +744,6 @@
 
   function teardown() {
     stopSharing();
-    stopMic();
     for (const id of [...peers.keys()]) closePeer(id);
     if (socket) { socket.removeAllListeners(); socket.disconnect(); socket = null; }
   }
@@ -877,7 +760,6 @@
     setTimeout(() => { copyLinkLabel.textContent = 'Copiar link'; }, 1500);
   });
 
-  micBtn.addEventListener('click', toggleMic);
   deafenBtn.addEventListener('click', toggleDeafen);
   shareBtn.addEventListener('click', () => {
     if (isSharing) { stopSharing(); return; }
@@ -952,13 +834,12 @@
 
   window.addEventListener('beforeunload', () => {
     if (localShareStream) stopStreamTracks(localShareStream);
-    if (localMicStream) stopStreamTracks(localMicStream);
   });
 
   window.__ttgg = {
     get peers() { return [...peers.keys()]; },
     get participants() { return [...participants.values()]; },
-    get state() { return { phase, deafened, isSharing, micOn, serverMuted, code }; },
+    get state() { return { phase, deafened, isSharing, code }; },
   };
 
   if (!TTGG.isValidCode(code)) {
